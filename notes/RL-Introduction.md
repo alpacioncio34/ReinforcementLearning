@@ -58,3 +58,67 @@ Return	the G loop, γ = 0.97
 
 Note: three distances don't describe the car's position completely, so this state is only approximately Markov.
 
+
+# 2. Grid example + Monte Carlo
+The example will be a grid where you need to learn the path to the end
+
+**TODO: ADD IMAGE AND FORMULAS**
+
+## Key concepts
+- Exploration/exploitation tradeoff
+- temporal difference
+- the credit assignment problem
+- world models
+- sample efficiency
+
+## Define the problem
+We need to define:
+
+1. State: x,y coords
+
+2. Action: Move in each one of the possible directions: 0/1/2/3
+
+3. Reward: 0 if target cell, -1 otherwise:  We want to reach the target as fast as possible
+
+## World models
+We as humans, understand the grid and how moving through it affects the agent and the reward, if the agent also understands this, then we say it has a **world model**.
+
+**math formula: p(s',|s,a) TODO: explain**
+
+### Value functions
+
+**TODO**
+
+### Improving policy
+Once we have our value functions, we can improve our policy, there are 3 main methods.
+
+1. Policy gradient method: Not using a value function baseline
+
+2. Policy gradient method with value function: Accounts for variance
+
+3. Just use action-value (Q) function
+
+The second one tends to be the most powerfull out of the 3.
+
+## Evaluation
+How to develop good value functions. good evaluation -> good improvement.
+
+'We will be focusing on the action-value function method for improving policy'.
+
+The point for evaluations is that we do not start with a good formed action-value function, we must develop one and improve it overtime
+
+**TODO: Explain trajectory example**
+
+## Exploration vs exloitation
+In our example, it is maintained by the variable epsilon (pick randomly epsilon % of the time, it gradually decreases overtime).
+
+When at the beggining our policy and value functions are random, we have a lot of exploration, but if we only focused on making the reward the smallest possible we would end up with an action with a 100% probability, that is 
+why we add that randomness in order to explore new probabilities.
+
+This does not affect policy gradient methods, since they natively adjust probabilities, there is some randomness. (Monter carlo: repeated randomness).
+
+Now we are going to look at the limitations this method has, and how can we improve it.
+
+# 3. Temporal difference
+
+
