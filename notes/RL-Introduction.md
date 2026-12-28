@@ -121,5 +121,81 @@ Policy gradient methods don't need ε, because they already sample from π(a | s
 Limitations of Monte Carlo: it must wait for the episode to end, and returns have high variance. Temporal difference addresses this.
 
 # 3. Temporal difference
+Temporal difference (TD) learning updates its estimates after every step, using its own guess about what comes next, instead of waiting for the episode to end.
+
+Monte Carlo waits for the real return G. TD replaces it with an estimate: the reward just received plus the value of the next state.
+
+V(s) ← V(s) + α [ r + γV(s') − V(s) ]
+
+r + γV(s') is the TD target.
+The bracket is the TD error: how surprised you were.
+
+Using your own estimate to update another estimate is called bootstrapping. It usually has less variance than Monte Carlo, but more bias.
+
+## Credit assignment problem
+Figuring out the impact of an individual action, within a sequenceof many actions
+
+### The three methods
+
+All of them learn Q(s, a) with the same update:
+
+Q(s, a) ← Q(s, a) + α [ target − Q(s, a) ]
+
+They differ only in the target, meaning how they value the next state s':
+
+Method	Target	In words	Type
+SARSA	r + γ Q(s', a')	the action you will actually take	on-policy
+Expected SARSA	r + γ Σ π(a'|s') Q(s', a')	the average over your policy	usually on-policy
+Q-learning	r + γ max Q(s', a')	the best action	off-policy
+
+SARSA is named after what it uses: s, a, r, s', a'.
+
+On-policy means learning the value of the policy you're following, exploration included. Off-policy means learning about one policy (the greedy one) while behaving with another (ε-greedy).
+
+Same step, three results
+
+Take Q(s, a) = 0, r = −1, α = 0.5, γ = 1 and ε = 0.2. In s', there are two actions: Q(right) = −2 and Q(left) = −4.
+
+Method	Value used for s'	Target	New Q(s, a)
+SARSA (it happens to explore left)	−4	−5	−2.5
+Expected SARSA	0.9(−2) + 0.1(−4) = −2.2	−3.2	−1.6
+Q-learning	−2	−3	−1.5
+
+Monte carlo and these 3 methods differ in the sample efficiency (number of samples needed to become good at a task).
+
+#### Order in efficiency (Not guaranteed)
+
+1. Q- Learning (takes advantage of TD and off-policy learning)
+2. Expected SARSA
+3. SARSA
+4. Monte carlo (It does not take advantage of temporal difference)
+
+### Q-Learning
+Develop a function Q to approximate Q* by updating:
+
+Q(st,at) -> rt + γ max Q(st+1, a)
+
+Equation that describes what Q* is actually supposed to be:
+
+Q*(st,at) = E[rt + γ max Q(st+1, a)]
+
+Remember, enviroment is random (many possible next states/rewards): No access to the world model.
+
+Even though we do not have access to the world model, the samples we collect will average out according to it.
+
+#### Bellman equation
+the value of an action = the reward now + the discounted value of the best you can do next.
+
+##### Bellman optimally equation
+Q*(sₜ, aₜ) = E[ rₜ + γ maxₐ Q*(sₜ₊₁, a) ]
+
+- Q*: the true action values if you act optimally
+- rₜ: the reward now
+- γ maxₐ Q*(sₜ₊₁, a): the best you can get from the next state
+- E: an average, because the environment is random
+
+It's recursive: you don't need the whole future, only one step plus the value of where you land. Q-learning repeatedly nudges Q towards this equation.
+
+
 
 
