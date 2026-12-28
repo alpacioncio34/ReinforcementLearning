@@ -60,64 +60,65 @@ Note: three distances don't describe the car's position completely, so this stat
 
 
 # 2. Grid example + Monte Carlo
-The example will be a grid where you need to learn the path to the end
 
-**TODO: ADD IMAGE AND FORMULAS**
+A grid where the agent must learn the path to the target.
 
-## Key concepts
+. . . G      G = target
+. # . .      # = wall
+S . . .      S = start
+
+- Key concepts
 - Exploration/exploitation tradeoff
-- temporal difference
-- the credit assignment problem
-- world models
-- sample efficiency
-
-## Define the problem
-We need to define:
-
-1. State: x,y coords
-
-2. Action: Move in each one of the possible directions: 0/1/2/3
-
-3. Reward: 0 if target cell, -1 otherwise:  We want to reach the target as fast as possible
+- Temporal difference
+- Credit assignment problem
+- World models
+- Sample efficiency
+- Defining the problem
+- State: (x, y) coordinates
+- Actions: move in one of four directions (0/1/2/3)
+- Reward: 0 on reaching the target, -1 otherwise, so shorter paths are better
 
 ## World models
-We as humans, understand the grid and how moving through it affects the agent and the reward, if the agent also understands this, then we say it has a **world model**.
 
-**math formula: p(s',|s,a) TODO: explain**
+A world model is the agent's knowledge of how the environment responds to its actions:
 
-### Value functions
+p(s', r | s, a)
 
-**TODO**
+This is the probability of reaching state s' with reward r, after taking action a in state s. Methods that learn without it are called model-free.
 
-### Improving policy
-Once we have our value functions, we can improve our policy, there are 3 main methods.
+## Value functions
 
-1. Policy gradient method: Not using a value function baseline
+They estimate the expected return when following policy π.
 
-2. Policy gradient method with value function: Accounts for variance
+- State value: V(s) = E[G | s], how good it is to be in s
+- Action value: Q(s, a) = E[G | s, a], how good it is to take a in s
 
-3. Just use action-value (Q) function
+### Improving the policy
+1. Policy gradient without a value function
+2. Policy gradient with a value function as baseline (reduces variance)
+3. Action-value (Q) function only: pick the action with the highest Q
 
-The second one tends to be the most powerfull out of the 3.
+The second is often very effective, but the best choice depends on the problem. We focus on the third.
 
 ## Evaluation
-How to develop good value functions. good evaluation -> good improvement.
 
-'We will be focusing on the action-value function method for improving policy'.
+Good evaluation leads to good improvement. Q starts out inaccurate, so we improve it over time.
 
-The point for evaluations is that we do not start with a good formed action-value function, we must develop one and improve it overtime
+Monte Carlo: play a whole episode, compute each return G, then update:
 
-**TODO: Explain trajectory example**
+Q(s, a) ← Q(s, a) + α [G − Q(s, a)]
 
-## Exploration vs exloitation
-In our example, it is maintained by the variable epsilon (pick randomly epsilon % of the time, it gradually decreases overtime).
+α is the learning rate.
 
-When at the beggining our policy and value functions are random, we have a lot of exploration, but if we only focused on making the reward the smallest possible we would end up with an action with a 100% probability, that is 
-why we add that randomness in order to explore new probabilities.
+Trajectory example (γ = 1): three moves reach the target, with rewards -1, -1, 0. The returns are G₀ = -2, G₁ = -1, G₂ = 0.
 
-This does not affect policy gradient methods, since they natively adjust probabilities, there is some randomness. (Monter carlo: repeated randomness).
+## Exploration vs. exploitation
 
-Now we are going to look at the limitations this method has, and how can we improve it.
+With ε-greedy, the agent takes a random action with probability ε, and otherwise the action with the highest Q. ε usually decreases over time.
+
+Policy gradient methods don't need ε, because they already sample from π(a | s).
+
+Limitations of Monte Carlo: it must wait for the episode to end, and returns have high variance. Temporal difference addresses this.
 
 # 3. Temporal difference
 
