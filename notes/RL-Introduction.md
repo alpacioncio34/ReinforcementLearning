@@ -196,6 +196,30 @@ Q*(sₜ, aₜ) = E[ rₜ + γ maxₐ Q*(sₜ₊₁, a) ]
 
 It's recursive: you don't need the whole future, only one step plus the value of where you land. Q-learning repeatedly nudges Q towards this equation.
 
+# 4. Deep Q Networks
+Now that we have understood the fundamentals, its time to skip the simple examples and plug in neural networks, that will help us to achieve success in much more complex scenarios.
+
+Main benefits:
+
+- Discrete states -> Contiuous states
+
+- Discrete actions -> Continuous actions
+
+NN can allow for an infinite continuous range of states and actions
+
+Deep Q Networks (DQN), only allows us for continuous states, not actions.
+
+#### Why?
+Because we are focusing on 3.Action-value function only policy improvement, if we wanted to have both we would need to use policy gradient methods.
+
+## DQN
+Here we swap out the table for a neural network, that takes in states and actions and outputs and evaluation, then modifies the network using backpropagation and gradient descent
+
+### Small twist
+You take an input s (state) and evaluate for all actions simultaneously.
+
+
+
 
 
 
