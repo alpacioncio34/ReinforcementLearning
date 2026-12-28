@@ -1,9 +1,11 @@
 from collections import defaultdict
 import gymnasium as gym
 import numpy as np
+import torch
+from torch import nn
 from tqdm import tqdm
 
-LEARNING_RATE = 0.1
+LEARNING_RATE = 0.001
 EPISODES = 1000
 
 class RocketAgent:
@@ -28,10 +30,10 @@ class RocketAgent:
         self.env = env
 
 
-        # Q-table: maps (state, action) to expected reward
-        # defaultdict automatically creates entries with zeros for new states
-        self.q_values = defaultdict(lambda: np.zeros(env.action_space.n))
-
+        # DQN: One output per action
+        self.q_net = nn.Sequential(nn.Linear(8, 128), nn.ReLU(), nn.Linear(128, 4))
+        self.optimizer = torch.optim.Adam(self.q_net.parameters(), lr)
+    
         self.lr = lr
         self.discount_factor = discount_factor  # How much we care about future rewards
 
@@ -43,7 +45,7 @@ class RocketAgent:
         # Track learning progress
         self.training_error = []
 
-    def get_action(self, obs: tuple[int,int,bool]) -> int:
+    def get_action(self, obs: tuple[float,float,float,float,int,float,bool,bool]) -> int:
         """Choose an action using epsilon-greedy strategy.
 
         Returns:
@@ -55,36 +57,33 @@ class RocketAgent:
 
         # With probability (1-epsilon): exploit (best known action)
         else:
-            return int(np.argmax(self.q_values[obs]))
+            with torch.no_grad():
+                return self.q_net(torch.from_numpy(obs)).argmax().item()
 
     def update(self,
-               obs: tuple[int,int,bool],
+               obs: tuple[float,float,float,float,int,float,bool,bool],
                action:int,
                reward: int,
                terminated:bool,
-               next_obs: tuple[int,int,bool]):
+               next_obs: tuple[float,float,float,float,int,float,bool,bool]):
         """Update Q-value based on experience.
 
         This is the heart of Q-learning: learn from (state, action, reward, next_state)
         """
         # What's the best we could do from the next state?
         # (Zero if episode terminated - no future rewards possible)
-        future_q_value = (not terminated) * np.max(self.q_values[next_obs])
+        with torch.no_grad():
+            future = 0.0 if terminated else self.q_net(torch.from_numpy(next_obs)).max().item()
 
-        # What should the Q-value be? (Bellman equation)
-        target = reward + self.discount_factor*future_q_value
+        target = torch.tensor(reward + self.discount_factor * future, dtype=torch.float32)
+        q_pred = self.q_net(torch.from_numpy(obs))[action]
+        td_error = target - q_pred
 
-        # How wrong was our current estimate
-        temporal_difference = target - self.q_values[obs][action]
+        self.optimizer.zero_grad()
+        (td_error ** 2).backward()
+        self.optimizer.step()
 
-        # Update our estimate in the direction of the error
-        # LR controls how big the steps are
-        self.q_values[obs][action] = (
-            self.q_values[obs][action] + self.lr*temporal_difference
-        )
-
-        # Track learning progress
-        self.training_error.append(temporal_difference)
+        self.training_error.append(td_error.item())
 
     def decay_epsilon(self):
         '''Reduce exploration rate after each episode'''
@@ -94,7 +93,7 @@ class Trainer:
     def __init__(self):
         pass
 
-    def train_agent():
+    def train_agent(self):
         '''Parameters of this function are stored as HYPERPARAMETERS'''
         lr = LEARNING_RATE
         n_episodes = EPISODES
@@ -103,7 +102,7 @@ class Trainer:
         final_epsilon = 0.1 # Always keep some exploration
 
         # Create agent and enviroment
-        env = gym.make("LunarLander-v3", render_mode="human")
+        env = gym.make("LunarLander-v3")
 
         agent = RocketAgent(
             env=env,
@@ -134,4 +133,38 @@ class Trainer:
 
             # Reduce exploration rate
             agent.decay_epsilon()
+
+        env.close()
+
+        self.play_first()
+
+        self.play_last()
+
+    def play_first(self):
+        # Initialise the environment
+        env = gym.make("LunarLander-v3", render_mode="human")
+
+        # Reset the environment to generate the first observation
+        observation, info = env.reset(seed=42)
+        for _ in range(500):
+            # this is where you would insert your policy
+            action = env.action_space.sample()
+
+            # step (transition) through the environment with the action
+            # receiving the next observation, reward and if the episode has terminated or truncated
+            observation, reward, terminated, truncated, info = env.step(action)
+
+            # If the episode has ended then we can reset to start a new episode
+            if terminated or truncated:
+                observation, info = env.reset()
+
+        env.close()
+
+    def play_last(self):
+        pass
+
+if __name__ == "__main__":
+    trainer = Trainer()
+
+    trainer.train_agent()
 

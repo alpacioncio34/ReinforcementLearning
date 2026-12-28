@@ -18,6 +18,8 @@ The observation space is an 8-dimensional vector:
 
 (x,y,vx,vy,angle,angular_velocity,left_ground,right_ground)
 
+tuple[float,float,float,float,int,float,bool,bool]
+
 ### Rewards
 After every step a reward is granted.
 
