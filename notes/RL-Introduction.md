@@ -218,7 +218,20 @@ Here we swap out the table for a neural network, that takes in states and action
 ### Small twist
 You take an input s (state) and evaluate for all actions simultaneously.
 
+'see rocker_landing for example of DQN'.
 
+# 5. Policy gradients
+Up until now, we push up the probabilities for actions that did well and push down actions that didn't. Here, instead of focusing on evaluation witha a value function and the improvement of the policy be just based on that, we are now keeping track of the distribution of probabilities. This way, you can work with a continuous distribution.
+
+All methods before (monte carlo, SARSA, Q-learning), all train in the same way, running gradient descent on some type of loss to get closer to the ground truth.But, now that we have our policy keeping track of the probabilies distributions, what is the target?
+
+We use a function J that takes the whole policy and outputs some sort of evaluation, we want to achieve a performance objective. It has many options and it trained with gradient ascent.
+
+**TODO: Policy gradient theorem**
+
+**TODO: Generalized advantage estimate**
+
+Some of the most advanced RL algorithms does not even use those function, TRPO and PPO.
 
 
 
