@@ -221,17 +221,40 @@ You take an input s (state) and evaluate for all actions simultaneously.
 'see rocker_landing for example of DQN'.
 
 # 5. Policy gradients
-Up until now, we push up the probabilities for actions that did well and push down actions that didn't. Here, instead of focusing on evaluation witha a value function and the improvement of the policy be just based on that, we are now keeping track of the distribution of probabilities. This way, you can work with a continuous distribution.
 
-All methods before (monte carlo, SARSA, Q-learning), all train in the same way, running gradient descent on some type of loss to get closer to the ground truth.But, now that we have our policy keeping track of the probabilies distributions, what is the target?
+So far (Q-learning, DQN) we learned values and derived the policy from them. Now we learn the policy itself, π_θ(a|s), a network with parameters θ that outputs a probability distribution over actions. Actions that did better become more likely, and worse ones less likely. This also handles continuous actions, for example by outputting the mean and standard deviation of a Gaussian.
 
-We use a function J that takes the whole policy and outputs some sort of evaluation, we want to achieve a performance objective. It has many options and it trained with gradient ascent.
+## The objective
 
-**TODO: Policy gradient theorem**
+Value methods move an estimate towards a target. A policy has no target action, so we define a performance objective and maximise it with gradient ascent:
 
-**TODO: Generalized advantage estimate**
+J(θ) = E[ G₀ ], following π_θ
 
-Some of the most advanced RL algorithms does not even use those function, TRPO and PPO.
+## Policy gradient theorem
+
+∇J(θ) ∝ E[ ∇ log π_θ(a|s) · Q^π(s, a) ]
+
+Direction that makes the action more likely × how good the action was. We don't need to differentiate the environment, so no world model is needed.
+
+- REINFORCE: use the return Gₜ in place of Q (my car).
+- Baseline: replace Q with the advantage A = Q − V, "how much better than usual". This reduces variance.
+- Actor-critic: the actor is the policy, and the critic learns V.
+- Generalized advantage estimation (GAE)
+
+TD error: δₜ = rₜ + γV(sₜ₊₁) − V(sₜ)
+
+Aₜ = δₜ + (γλ) δₜ₊₁ + (γλ)² δₜ₊₂ + …
+
+λ = 0: one-step TD (low variance, more bias)
+λ = 1: Monte Carlo return minus V (high variance, less bias)
+## TRPO and PPO
+
+They are still policy gradient methods, but optimise a modified (surrogate) objective to avoid updates that change the policy too much:
+
+- TRPO: limits the change with a KL-divergence constraint.
+- PPO: clips the probability ratio between the new and old policy. It's simpler.
+
+Both are commonly used with GAE.
 
 
 
