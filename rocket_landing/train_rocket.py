@@ -5,8 +5,8 @@ import torch
 from torch import nn
 from tqdm import tqdm
 
-LEARNING_RATE = 0.001
-EPISODES = 2000
+LEARNING_RATE = 0.02
+EPISODES = 3000
 
 class RocketAgent:
     def __init__(self,
@@ -128,8 +128,8 @@ class Trainer:
                 in_air = not(next_obs[6] or next_obs[7])
 
                 train_reward = reward
-                if in_air and vy < -0.05:
-                    train_reward -=10
+                if in_air and vy < -0.1:
+                    train_reward -= 10
 
                 # Learn from this experience
                 agent.update(obs,action,train_reward,terminated,next_obs)
