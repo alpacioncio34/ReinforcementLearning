@@ -6,7 +6,7 @@ from torch import nn
 from tqdm import tqdm
 
 LEARNING_RATE = 0.001
-EPISODES = 10000
+EPISODES = 2000
 
 class RocketAgent:
     def __init__(self,
@@ -124,8 +124,15 @@ class Trainer:
                 # Take action and observe result
                 next_obs, reward, terminated, truncated, info = env.step(action)
 
+                vy = next_obs[3]
+                in_air = not(next_obs[6] or next_obs[7])
+
+                train_reward = reward
+                if in_air and vy < -0.05:
+                    train_reward -=10
+
                 # Learn from this experience
-                agent.update(obs,action,reward,terminated,next_obs)
+                agent.update(obs,action,train_reward,terminated,next_obs)
 
                 # Move to next state
                 done = terminated or truncated
