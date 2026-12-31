@@ -1,9 +1,12 @@
-#!/usr/bin/python3
-"""Record the screen (or one window) to frames/frame_XXXXXX.png.
+#!/usr/bin/env python3
+"""Find the player in each Geometry Dash frame with an OpenCV template.
 
-Wayland does not let X11 tools such as mss read the screen (they get black
-images), so this asks the desktop portal for a PipeWire stream instead.
-The first run opens a dialog to choose what to share. Stop with Ctrl+C.
+Frames are processed in memory and never saved. The screen comes from the
+desktop portal, because Wayland does not let X11 tools such as mss read it.
+
+Keys (in the preview window):
+    t  drag a box around the player and save it as template.png
+    q  quit
 """
 import os
 from pathlib import Path
@@ -11,16 +14,19 @@ import signal
 import sys
 
 try:
+    import cv2
+    import numpy as np
     import gi
 
     gi.require_version("Gst", "1.0")
     from gi.repository import Gio, GLib, Gst
 except (ImportError, ValueError) as error:
-    sys.exit(f"{error}\nRun it with the system Python: /usr/bin/python3 {sys.argv[0]}")
+    sys.exit(f"{error}\nThis needs a Python with cv2, numpy and gi.")
 
 
 FRAME_RATE = 60  # maximum: the desktop only sends frames when the image changes
-OUTPUT_DIR = Path("frames")
+TEMPLATE_FILE = Path(__file__).with_name("template.png")
+MATCH_THRESHOLD = 0.7  # 1.0 is a perfect match
 TOKEN_FILE = Path.home() / ".cache" / "geometry_video_token"
 
 PORTAL = "org.freedesktop.portal.Desktop"
@@ -94,59 +100,99 @@ def open_screencast(bus):
     return fds.get(reply.unpack()[0]), results["streams"][0][0]
 
 
-def record(source):
-    """Save the frames of a GStreamer source until Ctrl+C; return the count."""
+def read_frames(source):
+    """Yield the newest frame of a GStreamer source as a BGR array."""
     pipeline = Gst.parse_launch(
         f"{source} ! videorate drop-only=true max-rate={FRAME_RATE} "
-        "! queue max-size-buffers=4 leaky=downstream "
-        "! videoconvert n-threads=4 ! video/x-raw,format=RGB "
-        "! pngenc compression-level=1 "
-        "! multifilesink name=sink post-messages=true"
+        "! videoconvert ! video/x-raw,format=BGR "
+        "! appsink name=sink max-buffers=1 drop=true sync=false"
     )
-    pipeline.get_by_name("sink").set_property(
-        "location", str(OUTPUT_DIR / "frame_%06d.png")
-    )
-    loop = GLib.MainLoop()
-    state = {"frames": 0, "error": None}
-
-    def on_message(_bus, message):
-        if message.type == Gst.MessageType.ELEMENT:
-            structure = message.get_structure()
-            if structure.get_name() == "GstMultiFileSink":
-                state["frames"] += 1
-                print(structure.get_string("filename"))
-        elif message.type == Gst.MessageType.ERROR:
-            state["error"] = message.parse_error()[0].message
-            loop.quit()
-        elif message.type == Gst.MessageType.EOS:
-            loop.quit()
-
-    message_bus = pipeline.get_bus()
-    message_bus.add_signal_watch()
-    message_bus.connect("message", on_message)
-    GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGINT, loop.quit)
-
+    sink = pipeline.get_by_name("sink")
+    messages = pipeline.get_bus()
     pipeline.set_state(Gst.State.PLAYING)
     try:
-        loop.run()
+        while True:
+            sample = sink.emit("try-pull-sample", Gst.SECOND // 10)
+            if sample:
+                yield to_array(sample)
+                continue
+            message = messages.pop_filtered(Gst.MessageType.ERROR | Gst.MessageType.EOS)
+            if message and message.type == Gst.MessageType.ERROR:
+                sys.exit(f"Capture failed: {message.parse_error()[0].message}")
+            if message:
+                return
+            yield None  # the screen has not changed
     finally:
         pipeline.set_state(Gst.State.NULL)
-    if state["error"]:
-        sys.exit(f"Capture failed: {state['error']}")
-    return state["frames"]
+
+
+def to_array(sample):
+    caps = sample.get_caps().get_structure(0)
+    width, height = caps.get_value("width"), caps.get_value("height")
+    buffer = sample.get_buffer()
+    data = np.frombuffer(buffer.extract_dup(0, buffer.get_size()), np.uint8)
+    rows = data.reshape(height, -1)  # rows may end with padding bytes
+    return rows[:, :width * 3].reshape(height, width, 3).copy()
+
+
+def process_frame(frame, template):
+    """Return the player's (x, y, width, height), or None if it is not found."""
+    height, width = template.shape
+    if height > frame.shape[0] or width > frame.shape[1]:
+        return None
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    small_gray, small_template = (
+        cv2.resize(image, None, fx=0.5, fy=0.5, interpolation=cv2.INTER_AREA)
+        for image in (gray, template)  # half size: about 4 times faster
+    )
+    scores = cv2.matchTemplate(small_gray, small_template, cv2.TM_CCOEFF_NORMED)
+    _, score, _, (x, y) = cv2.minMaxLoc(scores)
+    return (2 * x, 2 * y, width, height) if score >= MATCH_THRESHOLD else None
+
+
+def select_template(frame):
+    """Let the user crop the player; return it in grayscale, or None."""
+    x, y, width, height = cv2.selectROI("Select the player", frame)
+    cv2.destroyWindow("Select the player")
+    if not width or not height:
+        return None
+    crop = cv2.cvtColor(frame[y:y + height, x:x + width], cv2.COLOR_BGR2GRAY)
+    cv2.imwrite(str(TEMPLATE_FILE), crop)
+    return crop
+
+
+def run(source):
+    template = None
+    if TEMPLATE_FILE.exists():
+        template = cv2.imread(str(TEMPLATE_FILE), cv2.IMREAD_GRAYSCALE)
+    frame = None
+    for new_frame in read_frames(source):
+        if new_frame is not None:
+            frame = new_frame
+            player = process_frame(frame, template) if template is not None else None
+            preview = frame.copy()
+            if player:
+                x, y, width, height = player
+                cv2.rectangle(preview, (x, y), (x + width, y + height), (0, 255, 0), 2)
+            cv2.imshow("Geometry Dash", preview)
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord("q"):
+            break
+        if key == ord("t") and frame is not None:
+            selected = select_template(frame)
+            template = selected if selected is not None else template
+    cv2.destroyAllWindows()
 
 
 def main():
     Gst.init(None)
-    OUTPUT_DIR.mkdir(exist_ok=True)
     signal.signal(signal.SIGINT, signal.SIG_DFL)  # Ctrl+C also works in the dialog
     bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
     fd, node = open_screencast(bus)
     try:
-        frames = record(f"pipewiresrc fd={fd} path={node} do-timestamp=true")
+        run(f"pipewiresrc fd={fd} path={node} do-timestamp=true")
     finally:
         os.close(fd)
-    print(f"\nStopped after {frames} frames.")
 
 
 if __name__ == "__main__":

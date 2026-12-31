@@ -34,3 +34,10 @@ First of all, before all the code, we must create a RL model (state,actions...).
 6. Policy: What the DQN returns from the state, sent with pynput
 
 ## 0. RL Model
+
+
+
+
+## 1. Video processing
+In **geometry_video.py** we process the video, each frame is processed in memory with OpenCV, it writes a file **template.png**.
+
