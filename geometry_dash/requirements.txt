@@ -1,0 +1,10 @@
+# The venv also needs the system packages of PyGObject (gi) and GStreamer:
+#   python3 -m venv --system-site-packages ~/venv-geometry
+#   ~/venv-geometry/bin/pip install -r requirements.txt
+--extra-index-url https://download.pytorch.org/whl/cpu
+numpy
+opencv-python
+gymnasium
+torch
+pynput
+pytest

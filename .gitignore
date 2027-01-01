@@ -1,1 +1,8 @@
 frame*
+__pycache__/
+.pytest_cache/
+geometry_dash/template.png
+geometry_dash/model.pt
+geometry_dash/model.tmp
+geometry_dash/training.csv
+geometry_dash/*.mp4
